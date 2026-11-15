@@ -1,7 +1,9 @@
 import { needAccess } from "../lib/auth";
 import { notifyAdmins } from "../lib/deletion";
 import { Router, type IRouter } from "express";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { scanChapter, type Flag } from "../lib/copyright";
+import { getSetting } from "../lib/creatorProgram";
 import { db, chaptersTable, mangaTable } from "@workspace/db";
 import { requireCreator } from "../lib/auth";
 import { canManage, visibleManga } from "../lib/visibility";
@@ -21,12 +23,21 @@ async function seriesReadable(req: import("express").Request, mangaId: number) {
   return true;
 }
 
+/** Held chapters (in review) are only visible to the series' own team and admins. */
+async function canSeeHeld(req: import("express").Request, mangaId: number) {
+  if (!req.user) return false;
+  if (req.user.role === "admin") return true;
+  const [m] = await db.select({ creatorId: mangaTable.creatorId }).from(mangaTable).where(eq(mangaTable.id, mangaId));
+  return !!m && canManage(req.user, m.creatorId);
+}
+
 router.get("/manga/:mangaId/chapters", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.mangaId) ? req.params.mangaId[0] : req.params.mangaId;
   const mangaId = parseInt(raw, 10);
   if (isNaN(mangaId)) { res.status(400).json({ error: "Invalid manga id" }); return; }
 
   if (!(await seriesReadable(req, mangaId))) { res.json([]); return; }
+  const showHeld = await canSeeHeld(req, mangaId);
 
   const rows = await db
     .select({
@@ -41,10 +52,11 @@ router.get("/manga/:mangaId/chapters", async (req, res): Promise<void> => {
       isScheduled: chaptersTable.isScheduled,
       scheduledAt: chaptersTable.scheduledAt,
       createdAt: chaptersTable.createdAt,
+      inReview: chaptersTable.needsReview,
     })
     .from(chaptersTable)
     .leftJoin(mangaTable, eq(chaptersTable.mangaId, mangaTable.id))
-    .where(eq(chaptersTable.mangaId, mangaId))
+    .where(showHeld ? eq(chaptersTable.mangaId, mangaId) : and(eq(chaptersTable.mangaId, mangaId), eq(chaptersTable.needsReview, false)))
     .orderBy(chaptersTable.chapterNumber);
 
   res.json(rows.map(r => ({
@@ -82,16 +94,32 @@ router.post("/manga/:mangaId/chapters", requireCreator, async (req, res): Promis
     return;
   }
 
-  // A new creator's first 2 chapters go to the admin review list (they're live meanwhile).
+  const [series0] = await db.select({ title: mangaTable.title }).from(mangaTable).where(eq(mangaTable.id, mangaId));
+  const isAdmin = req.user!.role === "admin";
+
+  // Copyright Shield: file names, titles, picture fingerprints and (if set up) an internet search.
+  const scan = isAdmin ? { refuse: null, flags: [] as Flag[] } : await scanChapter({ pages: pages ?? [], creatorId: owned.creatorId, seriesTitle: series0?.title ?? "", chapterTitle: String(title) });
+  if (scan.refuse) {
+    void notifyAdmins(`⛔ Blocked a re-upload of removed copyright content to "${series0?.title}" (creator #${owned.creatorId}). ${scan.flags.map(f => f.detail).join("; ")}`);
+    res.status(400).json({ error: scan.refuse });
+    return;
+  }
+  const flags: Flag[] = [...scan.flags];
+  // A new creator's first 2 approved chapters are checked by a person before readers see them.
   const [{ prior }] = await db.select({ prior: sql<number>`count(*)::int` }).from(chaptersTable)
-    .innerJoin(mangaTable, eq(chaptersTable.mangaId, mangaTable.id)).where(eq(mangaTable.creatorId, owned.creatorId));
-  const needsReview = prior < 2 && req.user!.role !== "admin";
+    .innerJoin(mangaTable, eq(chaptersTable.mangaId, mangaTable.id))
+    .where(and(eq(mangaTable.creatorId, owned.creatorId), eq(chaptersTable.needsReview, false)));
+  if (!isAdmin && prior < 2 && (await getSetting("hold_first_chapters", "true")) === "true") {
+    flags.push({ kind: "new_creator", detail: "One of this creator's first chapters" });
+  }
+  const needsReview = flags.length > 0;
 
   const [ch] = await db.insert(chaptersTable).values({
     mangaId,
     chapterNumber,
     title,
     needsReview,
+    copyrightFlags: needsReview ? flags : null,
     uploadedBy: req.user!.id,
     pagesUpdatedAt: new Date(),
     pages: pages ?? [],
@@ -99,16 +127,21 @@ router.post("/manga/:mangaId/chapters", requireCreator, async (req, res): Promis
     scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
   }).returning();
 
-  await db.update(mangaTable)
-    .set({ chapterCount: sql`${mangaTable.chapterCount} + 1` })
-    .where(eq(mangaTable.id, mangaId));
-  if (needsReview) void notifyAdmins(`🆕 New creator chapter to check: "${title}". See Admin → First chapters.`);
-
-  const [series] = await db.select({ title: mangaTable.title, creatorId: mangaTable.creatorId, isPublished: mangaTable.isPublished }).from(mangaTable).where(eq(mangaTable.id, mangaId));
-  if (series?.isPublished) void notifySubscribers(series.creatorId, `New chapter: "${series.title}" — Chapter ${chapterNumber}: ${title}`, mangaId);
+  if (needsReview) {
+    const serious = flags.filter(f => f.kind !== "new_creator");
+    void notifyAdmins(serious.length
+      ? `🛡️ Copyright check held "${series0?.title}" — Chapter ${chapterNumber}: ${serious.map(f => f.detail).join("; ")}. See Admin → Upload review.`
+      : `🆕 New creator chapter to check: "${series0?.title}" — Chapter ${chapterNumber}. See Admin → Upload review.`);
+  } else {
+    await db.update(mangaTable).set({ chapterCount: sql`${mangaTable.chapterCount} + 1`, updatedAt: new Date() }).where(eq(mangaTable.id, mangaId));
+    const [series] = await db.select({ title: mangaTable.title, creatorId: mangaTable.creatorId, isPublished: mangaTable.isPublished }).from(mangaTable).where(eq(mangaTable.id, mangaId));
+    if (series?.isPublished) void notifySubscribers(series.creatorId, `New chapter: "${series.title}" — Chapter ${chapterNumber}: ${title}`, mangaId);
+  }
 
   res.status(201).json({
     ...ch,
+    inReview: needsReview,
+    reviewReasons: needsReview ? flags.map(f => f.kind === "new_creator" ? "New creators' first chapters are checked by our team" : f.detail) : [],
     mangaTitle: null,
     pages: ch.pages ?? [],
     createdAt: ch.createdAt.toISOString(),
@@ -130,6 +163,7 @@ router.get("/manga/:mangaId/chapters/:chapterId", async (req, res): Promise<void
       mangaTitle: mangaTable.title,
       mangaSlug: mangaTable.slug,
       creatorName: creatorsTable.name,
+      inReview: chaptersTable.needsReview,
       chapterNumber: chaptersTable.chapterNumber,
       title: chaptersTable.title,
       pages: chaptersTable.pages,
@@ -145,6 +179,7 @@ router.get("/manga/:mangaId/chapters/:chapterId", async (req, res): Promise<void
 
   if (!row) { res.status(404).json({ error: "Chapter not found" }); return; }
   if (row.mangaId !== mangaId || !(await seriesReadable(req, row.mangaId))) { res.status(404).json({ error: "Chapter not found" }); return; }
+  if (row.inReview && !(await canSeeHeld(req, mangaId))) { res.status(404).json({ error: "Chapter not found" }); return; }
 
   res.json({
     ...row,
@@ -173,7 +208,7 @@ router.get("/chapters/latest", async (req, res): Promise<void> => {
     .from(chaptersTable)
     .innerJoin(mangaTable, eq(chaptersTable.mangaId, mangaTable.id))
     .innerJoin(creatorsTable, eq(mangaTable.creatorId, creatorsTable.id))
-    .where(visibleManga(req.user))
+    .where(and(visibleManga(req.user), eq(chaptersTable.needsReview, false)))
     .orderBy(desc(chaptersTable.createdAt))
     .limit(limit);
 

@@ -20,8 +20,33 @@ export const DEFAULT_BLOCKED_TITLES = [
   // Indian comics and characters
   "Nagraj", "Super Commando Dhruv", "Doga", "Bhokal", "Chacha Chaudhary", "Amar Chitra Katha",
   "Suppandi", "Shikari Shambu", "Chhota Bheem", "Motu Patlu", "Little Singham",
+  // More manga / manhwa / manhua
+  "Vagabond", "Berserk", "Slam Dunk", "Kingdom", "The Climber", "Kokou no Hito", "Monster", "20th Century Boys", "Pluto", "Akira", "Ghost in the Shell",
+  "Bleach", "Fairy Tail", "Gintama", "JoJo's Bizarre Adventure", "JoJo", "Hajime no Ippo", "Real", "Blue Period", "Oshi no Ko", "Kaguya-sama",
+  "Made in Abyss", "Promised Neverland", "Dr. Stone", "Fire Force", "Mob Psycho 100", "Chainsaw", "Hell's Paradise", "Jigokuraku", "Mashle",
+  "Sakamoto Days", "Kagurabachi", "Undead Unluck", "Choujin X", "Goodnight Punpun", "Oyasumi Punpun", "Uzumaki", "Tomie", "Parasyte", "Kiseijuu",
+  "Inuyasha", "Ranma", "Rurouni Kenshin", "Yu Yu Hakusho", "Yu-Gi-Oh", "Sailor Moon", "Cardcaptor Sakura", "Fruits Basket", "Nana", "Claymore",
+  "Hellsing", "Trigun", "Blade of the Immortal", "Lone Wolf and Cub", "Golden Kamuy", "Dorohedoro", "Beastars", "Toilet-bound Hanako-kun",
+  "Horimiya", "Komi Can't Communicate", "Wind Breaker", "Sousou no Frieren", "Chainsaw Man", "Ao Ashi", "Kaiju No 8", "Hikaru no Go", "Bakuman",
+  "Eyeshield 21", "Kuroko no Basket", "Ashita no Joe", "Captain Tsubasa", "Major", "Grand Blue", "Gachiakuta", "Akane-banashi", "Blue Box",
+  "Witch Hat Atelier", "Ajin", "Vinland", "Tokyo Ghoul re", "Re Zero", "Overlord", "Mushoku Tensei", "That Time I Got Reincarnated as a Slime",
+  "Tensura", "Shield Hero", "Konosuba", "Log Horizon", "Magi", "Seraph of the End", "Noragami", "Soul Eater", "D Gray-man", "Black Butler",
+  "Kuroshitsuji", "Tokyo Mew Mew", "Shaman King", "Zatch Bell", "Beelzebub", "Assassination Classroom", "Food Wars", "Shokugeki no Soma",
+  "Nisekoi", "Toriko", "Reborn", "Katekyo Hitman Reborn", "World Trigger", "Psyren", "Hell Paradise", "The Breaker", "Wind Breaker",
+  "Eleceed", "Unordinary", "Sweet Home", "Bastard", "Pigpen", "Hardcore Leveling Warrior", "Wotakoi", "Weak Hero", "Viral Hit", "Questism",
+  "Study Group", "Teenage Mercenary", "Medical Return", "SSS-Class Revival Hunter", "Ranker Who Lives a Second Time", "Second Life Ranker",
+  "Legend of the Northern Blade", "Mercenary Enrollment", "Murim Login", "Pick Me Up", "The Greatest Estate Developer", "Damn Reincarnation",
+  "Swordmaster's Youngest Son", "Overgeared", "The Remarried Empress", "Who Made Me a Princess", "Lore Olympus", "True Beauty", "Cheese in the Trap",
+  "Annarasumanara", "Light and Shadow", "Battle Through the Heavens", "Soul Land", "Apotheosis", "Star Martial God Technique", "Versatile Mage",
+  "Tales of Demons", "Mo Dao Zu Shi", "Heaven Official's Blessing", "Scumbag System", "Kingdom of Gods",
+  // Indian
+  "Parmanu", "Tiranga", "Bankelal", "Fighter Toads", "Inspector Steel", "Shakti", "Kobi", "Bheriya", "Raj Comics", "Indrajal", "Bahadur",
+  "Phantom", "Mandrake", "Billoo", "Pinki", "Shrimatiji", "Raman", "Akbar Birbal", "Tenali Raman", "Hanuman", "Devi", "Ramayan 3392 AD",
+  "Snake Woman", "Sadhu", "Beast Legion", "Grey Shades", "Chakra the Invincible",
   // Western
   "Spider-Man", "Spiderman", "Batman", "Superman", "Wonder Woman", "Avengers", "X-Men", "Iron Man", "Captain America", "Harry Potter",
+  "Hulk", "Thor", "Deadpool", "Wolverine", "Venom", "Joker", "Flash", "Aquaman", "Justice League", "Watchmen", "Sandman", "Saga", "Invincible",
+  "The Walking Dead", "Hellboy", "Teenage Mutant Ninja Turtles", "Tintin", "Asterix", "Garfield", "Calvin and Hobbes", "Peanuts", "Archie",
 ];
 
 const norm = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

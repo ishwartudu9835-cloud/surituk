@@ -101,6 +101,15 @@ export async function runMigrations() {
     `ALTER TABLE creators ADD COLUMN IF NOT EXISTS theme_color text`,
     `ALTER TABLE chapters ADD COLUMN IF NOT EXISTS needs_review boolean NOT NULL DEFAULT false`,
     `ALTER TABLE chapters ADD COLUMN IF NOT EXISTS uploaded_by integer`,
+    `ALTER TABLE chapters ADD COLUMN IF NOT EXISTS copyright_flags jsonb`,
+    `CREATE TABLE IF NOT EXISTS page_fingerprints (
+      id serial PRIMARY KEY, url text NOT NULL UNIQUE, hash bigint NOT NULL, uploaded_by integer, creator_id integer,
+      original_name text, created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS page_fp_creator_idx ON page_fingerprints (creator_id)`,
+    `CREATE TABLE IF NOT EXISTS banned_fingerprints (
+      id serial PRIMARY KEY, hash bigint NOT NULL, source_title text, reason text, created_at timestamptz NOT NULL DEFAULT now()
+    )`,
     `ALTER TABLE team_members ADD COLUMN IF NOT EXISTS can_post boolean NOT NULL DEFAULT false`,
     `ALTER TABLE chapters ADD COLUMN IF NOT EXISTS pages_updated_at timestamptz`,
     `CREATE TABLE IF NOT EXISTS manga_likes (

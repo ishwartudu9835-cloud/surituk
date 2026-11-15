@@ -18,3 +18,4 @@ export * from "./creator_program";
 export * from "./ratings";
 export * from "./reports";
 export * from "./deletions";
+export * from "./copyright";

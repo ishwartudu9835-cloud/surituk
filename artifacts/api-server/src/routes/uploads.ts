@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import multer from "multer";
 import { requireCreator, requireAuth, needAccess } from "../lib/auth";
 import { savePublic, savePrivate } from "../lib/storage";
+import { saveFingerprint } from "../lib/copyright";
 
 const router: IRouter = Router();
 
@@ -56,6 +57,7 @@ router.post("/uploads/image", requireAuth, handle(imageUpload.single("file")), a
   const kind = sniff(f.buffer);
   if (!kind || !IMAGE_TYPES.has(kind)) { res.status(400).json({ error: "Only JPG, PNG, WEBP or GIF images are allowed" }); return; }
   const url = await savePublic("images", { ...f, mimetype: MIME[kind] }, apiBase(req));
+  if (req.user!.creatorId) await saveFingerprint(url, f.buffer, { userId: req.user!.id, creatorId: req.user!.creatorId }, f.originalname);
   res.status(201).json({ url });
 });
 
@@ -80,7 +82,9 @@ router.post("/uploads/images", requireCreator, (req, res, next) => { if (needAcc
   }
   const urls: string[] = [];
   for (const f of files) {
-    urls.push(await savePublic("pages", { ...f, mimetype: MIME[sniff(f.buffer)!] }, apiBase(req)));
+    const url = await savePublic("pages", { ...f, mimetype: MIME[sniff(f.buffer)!] }, apiBase(req));
+    await saveFingerprint(url, f.buffer, { userId: req.user!.id, creatorId: req.user!.creatorId ?? null }, f.originalname);
+    urls.push(url);
   }
   res.status(201).json({ urls });
 });

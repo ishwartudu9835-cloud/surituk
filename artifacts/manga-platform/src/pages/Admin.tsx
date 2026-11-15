@@ -272,7 +272,7 @@ const SECTIONS = [
   { id: "creators", label: "Creators", icon: PenTool },
   { id: "applications", label: "Applications", icon: FileCheck2 },
   { id: "stories", label: "Stories", icon: BookOpen },
-  { id: "first-chapters", label: "First chapters", icon: ScanEye },
+  { id: "first-chapters", label: "Upload review", icon: ScanEye },
   { id: "community", label: "Community", icon: MessagesSquare },
   { id: "deletions", label: "Deletion requests", icon: Trash2 },
   { id: "notices", label: "Send notice", icon: Megaphone },

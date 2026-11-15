@@ -7,12 +7,29 @@ export async function pdfToImages(
   onProgress?: (done: number, total: number) => void,
   opts: { maxWidth?: number; quality?: number; maxPages?: number } = {},
 ): Promise<File[]> {
-  const { maxWidth = 1400, quality = 0.85, maxPages = 200 } = opts;
-  const pdfjs = await import("pdfjs-dist");
-  const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const phone = typeof navigator !== "undefined" && /iPhone|iPad|Android/i.test(navigator.userAgent);
+  const { maxWidth = phone ? 1200 : 1400, quality = 0.85, maxPages = 200 } = opts;
+  // The legacy build carries polyfills: the modern one uses JS features iPhone Safari doesn't have yet.
+  await import("./pdfPolyfills");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  if (!pdfjs.GlobalWorkerOptions.workerPort) {
+    try {
+      pdfjs.GlobalWorkerOptions.workerPort = new Worker(new URL("./pdfWorker.ts", import.meta.url), { type: "module" });
+    } catch {
+      // Very old browsers without module workers: let pdf.js load its worker the normal way.
+      pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
+    }
+  }
 
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  } catch (e: any) {
+    const name = e?.name ?? "";
+    throw new Error(name === "PasswordException" ? "This PDF is password-protected. Remove the password and try again."
+      : name === "InvalidPDFException" ? "This file is not a valid PDF."
+      : `Could not open this PDF (${e?.message ?? "unknown error"}). Try uploading the pages as JPG images instead.`);
+  }
   const total = Math.min(doc.numPages, maxPages);
   const base = file.name.replace(/\.pdf$/i, "");
   const out: File[] = [];

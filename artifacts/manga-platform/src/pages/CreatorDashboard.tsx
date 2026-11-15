@@ -114,7 +114,8 @@ function OwnershipCheck({ checked, onChange }: { checked: boolean; onChange: (v:
   return (
     <label className="flex items-start gap-3 cursor-pointer text-sm rounded-lg border border-border bg-secondary/30 p-3" data-testid="ownership-check">
       <Checkbox checked={checked} onCheckedChange={v => onChange(v === true)} className="mt-0.5" />
-      <span><b>This is my (or my studio's) original work</b>, or I have written permission to publish it. I understand copied work is removed and gets the account banned.</span>
+      <span><b>This is my (or my studio's) original work</b>, or I have written permission to publish it. I understand copied work is removed and gets the account banned.
+        <span className="block mt-1 text-xs text-muted-foreground">Every upload is checked for copyright (file names, picture fingerprints and an internet search). Anything that looks copied is held for review.</span></span>
     </label>
   );
 }
@@ -148,7 +149,7 @@ function UploadChapter({ myManga }: { myManga: { id: number; title: string; chap
         const pages = await pdfToImages(pdf, (d, t) => setConverting(`Converting ${pdf.name}: page ${d} of ${t}`));
         setFiles(prev => [...prev, ...pages].slice(0, 200));
       } catch (e) {
-        setMsg({ ok: false, text: `Could not read ${pdf.name}. Is it a valid, non-password-protected PDF?` });
+        setMsg({ ok: false, text: `${pdf.name}: ${(e as Error)?.message ?? "could not read it"}` });
       }
     }
     setConverting(null);
@@ -170,9 +171,11 @@ function UploadChapter({ myManga }: { myManga: { id: number; title: string; chap
         urls.push(...r.urls);
       }
       setPct(100);
-      await api(`/manga/${mangaId}/chapters`, { body: { chapterNumber: Number(num), title, pages: urls, ownershipConfirmed: owns } });
+      const r = await api<{ inReview?: boolean; reviewReasons?: string[] }>(`/manga/${mangaId}/chapters`, { body: { chapterNumber: Number(num), title, pages: urls, ownershipConfirmed: owns } });
       qc.invalidateQueries();
-      setMsg({ ok: true, text: `Chapter ${num} published with ${urls.length} pages!` });
+      setMsg(r?.inReview
+        ? { ok: true, text: `Chapter ${num} uploaded and sent for review — readers will see it once our team approves it (usually within 24 hours). ${(r.reviewReasons ?? []).join(" · ")}` }
+        : { ok: true, text: `Chapter ${num} published with ${urls.length} pages!` });
       setFiles([]); setTitle(""); setNum(String(Number(num) + 1));
     } catch (e: any) {
       setMsg({ ok: false, text: e?.data?.error ?? e?.message ?? "Upload failed" });
@@ -626,7 +629,7 @@ export default function CreatorDashboard() {
         <Button asChild variant="ghost" size="sm" className="w-full justify-start mb-2 text-muted-foreground"><Link href="/"><Home className="w-4 h-4 mr-2" /> Back to Home</Link></Button>
         <nav className="space-y-1">{visibleItems.map(i => nav(i))}</nav>
       </aside>
-      <div className="md:hidden border-b border-border bg-card/30 sticky top-16 z-40">
+      <div className="md:hidden border-b border-border bg-background relative z-10">
         <div className="px-3 pt-3"><AccountSwitcher compact /></div>
         <div className="flex overflow-x-auto px-2">{visibleItems.map(i => nav(i, true))}</div>
       </div>

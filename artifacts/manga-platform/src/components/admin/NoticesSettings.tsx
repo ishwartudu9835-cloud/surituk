@@ -154,6 +154,20 @@ export function SiteSettings() {
         </div>
       </section>
 
+      <section className={`${card} p-4 sm:p-5 space-y-3`} data-testid="copyright-settings">
+        <div><h3 className="text-base">Copyright check on uploads</h3>
+          <p className="text-sm text-muted-foreground">Every chapter is checked when it's uploaded: file names and titles, picture fingerprints (copies of removed or other creators' pages), and an internet search if it's switched on. Anything suspicious is held in Upload review — readers can't see it until you approve.</p>
+        </div>
+        <p className="text-sm">Internet search: {s.webSearch
+          ? <span className="text-emerald-300 font-medium">On</span>
+          : <span className="text-amber-200">Off — add <code>GOOGLE_VISION_API_KEY</code> on Render (Google Cloud → Vision API; first 1,000 checks a month are free)</span>}</p>
+        <p className="text-sm text-muted-foreground">Also hold every new creator's first 2 chapters for review:</p>
+        <div className="flex flex-wrap gap-2">
+          <Choice on={s.holdFirstChapters} label="Hold (safer)" onClick={() => save({ holdFirstChapters: true }, "Saved")} />
+          <Choice on={!s.holdFirstChapters} label="Publish if the check is clean" onClick={() => save({ holdFirstChapters: false }, "Saved")} />
+        </div>
+      </section>
+
       <section className={`${card} p-4 sm:p-5 space-y-3`}>
         <div><h3 className="text-base">New sign-ups</h3><p className="text-sm text-muted-foreground">Pause sign-ups during a spam attack. Existing users can still log in.</p></div>
         <div className="flex flex-wrap gap-2">

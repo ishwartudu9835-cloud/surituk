@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/auth";
 import { Checkbox } from "@/components/ui/checkbox";
 
 type Series = { isPublished: boolean; isMature: boolean; id: number; title: string; description: string | null; coverImage: string; bannerImage: string | null; genre: string; language: string; status: string; tags: string[] | null; chapterCount: number };
-type Chapter = { id: number; chapterNumber: number; title: string; pages: string[]; createdAt: string };
+type Chapter = { id: number; chapterNumber: number; title: string; pages: string[]; createdAt: string; inReview?: boolean };
 
 const card = "p-6 rounded-xl border border-border bg-card/40";
 const label = "text-sm font-medium mb-1.5 block";
@@ -54,7 +54,7 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
         setConverting(`Reading ${pdf.name}…`);
         const pages = await pdfToImages(pdf, (d, t) => setConverting(`Converting ${pdf.name}: page ${d} of ${t}`));
         newItems.push(...pages.map(fromFile));
-      } catch { setErr(`Could not read ${pdf.name}`); }
+      } catch (e) { setErr(`${pdf.name}: ${(e as Error)?.message ?? "could not read it"}`); }
     }
     setConverting(null);
     setItems(prev => {
@@ -85,7 +85,8 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
       let k = 0;
       const pages = items.map(it => it.url ?? uploaded[k++]);
       setPct(100);
-      await api(`/studio/chapters/${chapter.id}`, { method: "PATCH", body: { title, chapterNumber: Number(num), pages } });
+      const r = await api<{ inReview?: boolean }>(`/studio/chapters/${chapter.id}`, { method: "PATCH", body: { title, chapterNumber: Number(num), pages } });
+      if (r?.inReview && !chapter.inReview) alert("Saved. The new pages were sent for a copyright review — readers will see this chapter again once our team approves it.");
       qc.invalidateQueries();
       onClose();
     } catch (e) { setErr((e as Error).message); }
@@ -230,7 +231,9 @@ export function ManageSeries({ seriesId, onBack }: { seriesId: number; onBack: (
               <div key={ch.id} className="flex items-center gap-3 py-3">
                 <img src={ch.pages[0]} alt="" className="w-10 h-14 object-cover rounded border border-border bg-secondary" />
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">Chapter {ch.chapterNumber}: {ch.title}</p>
+                  <p className="font-medium truncate">Chapter {ch.chapterNumber}: {ch.title}
+                    {ch.inReview && <span className="ml-2 align-middle text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30" title="Readers can't see it until our team approves it">In review</span>}
+                  </p>
                   <p className="text-xs text-muted-foreground">{ch.pages.length} pages — uploaded {new Date(ch.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => setEditing(ch)}><Pencil className="w-4 h-4 mr-1.5" /> Edit pages</Button>

@@ -1,6 +1,8 @@
 import { assignMangaSlug } from "../lib/slug";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, eq, sql } from "drizzle-orm";
+import { scanChapter } from "../lib/copyright";
+import { notifyAdmins } from "../lib/deletion";
 import {
   db, mangaTable, chaptersTable, creatorsTable, genresTable, bookmarksTable, readingHistoryTable, communityPostsTable,
   type Manga,
@@ -150,10 +152,23 @@ router.patch("/studio/chapters/:id", requireCreator, async (req, res): Promise<v
     if (!appendOnly && !hasAccess(req, "manager")) { res.status(403).json({ error: "Only the owner or a manager can delete or reorder pages." }); return; }
     patch.pages = b.pages;
     patch.pagesUpdatedAt = new Date();
+    // New pages go through the same copyright check as a new chapter.
+    const added = (b.pages as string[]).filter(p => !old.includes(p));
+    if (added.length && req.user!.role !== "admin") {
+      const [m] = await db.select({ title: mangaTable.title, creatorId: mangaTable.creatorId }).from(mangaTable).where(eq(mangaTable.id, ch.mangaId));
+      const scan = await scanChapter({ pages: added, creatorId: m.creatorId, seriesTitle: m.title, chapterTitle: patch.title ?? ch.title });
+      if (scan.refuse) { res.status(400).json({ error: scan.refuse }); return; }
+      if (scan.flags.length) {
+        patch.needsReview = true;
+        patch.copyrightFlags = [...(ch.copyrightFlags ?? []), ...scan.flags];
+        if (!ch.needsReview) await db.update(mangaTable).set({ chapterCount: sql`greatest(${mangaTable.chapterCount} - 1, 0)` }).where(eq(mangaTable.id, ch.mangaId));
+        void notifyAdmins(`🛡️ Copyright check held "${m.title}" — Chapter ${ch.chapterNumber} after new pages were added: ${scan.flags.map(f => f.detail).join("; ")}. See Admin → Upload review.`);
+      }
+    }
   }
   const [updated] = await db.update(chaptersTable).set(patch).where(eq(chaptersTable.id, ch.id)).returning();
   await db.update(mangaTable).set({ updatedAt: new Date() }).where(eq(mangaTable.id, ch.mangaId));
-  res.json({ ...updated, pages: updated.pages ?? [], createdAt: updated.createdAt.toISOString(), scheduledAt: updated.scheduledAt?.toISOString() ?? null });
+  res.json({ ...updated, inReview: updated.needsReview, pages: updated.pages ?? [], createdAt: updated.createdAt.toISOString(), scheduledAt: updated.scheduledAt?.toISOString() ?? null });
 });
 
 router.delete("/studio/chapters/:id", requireCreator, async (req, res): Promise<void> => {
@@ -161,7 +176,8 @@ router.delete("/studio/chapters/:id", requireCreator, async (req, res): Promise<
   if (!ch) return;
   if (!needAccess(req, res, "manager", "delete chapters")) return;
   await db.delete(chaptersTable).where(eq(chaptersTable.id, ch.id));
-  await db.update(mangaTable).set({ chapterCount: sql`greatest(${mangaTable.chapterCount} - 1, 0)`, updatedAt: new Date() }).where(eq(mangaTable.id, ch.mangaId));
+  const counted = !ch.needsReview || ch.copyrightFlags === null;
+  await db.update(mangaTable).set({ ...(counted ? { chapterCount: sql`greatest(${mangaTable.chapterCount} - 1, 0)` } : {}), updatedAt: new Date() }).where(eq(mangaTable.id, ch.mangaId));
   res.json({ ok: true });
 });
 

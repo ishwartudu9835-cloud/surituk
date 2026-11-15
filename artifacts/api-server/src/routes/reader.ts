@@ -65,7 +65,7 @@ router.post("/me/progress", requireAuth, async (req, res): Promise<void> => {
   if (!ch) { res.status(404).json({ error: "Chapter not found" }); return; }
 
   // % of the whole series read = (chapters before this + fraction of this one) / total chapters
-  const all = await db.select({ id: chaptersTable.id }).from(chaptersTable).where(eq(chaptersTable.mangaId, ch.mangaId)).orderBy(chaptersTable.chapterNumber);
+  const all = await db.select({ id: chaptersTable.id }).from(chaptersTable).where(and(eq(chaptersTable.mangaId, ch.mangaId), eq(chaptersTable.needsReview, false))).orderBy(chaptersTable.chapterNumber);
   const idx = Math.max(0, all.findIndex(c => c.id === ch.id));
   const pageFrac = Math.min(1, (page + 1) / totalPages);
   const progress = Math.round(((idx + pageFrac) / Math.max(all.length, 1)) * 1000) / 10;

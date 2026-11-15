@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Eye, EyeOff, Trash2, Star, ShieldAlert, ExternalLink, Ban } from "lucide-react";
+import { Search, Eye, EyeOff, Trash2, Star, ShieldAlert, ExternalLink, Ban, AlertOctagon } from "lucide-react";
 import { api } from "@/lib/api";
 import { mangaHref, creatorHref } from "@/lib/links";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,7 @@ export function Stories() {
                 <Act onClick={() => patch(s.id, { isFeatured: !s.isFeatured })}><Star className="w-3.5 h-3.5" />{s.isFeatured ? "Unfeature" : "Feature on home"}</Act>
                 <Act onClick={() => patch(s.id, { isMature: !s.isMature })}><ShieldAlert className="w-3.5 h-3.5" />{s.isMature ? "Remove 18+" : "Mark 18+"}</Act>
                 <Act danger onClick={() => ask({ title: `Delete “${s.title}”?`, body: "The story and all its chapters are deleted for good.", confirmLabel: "Delete", danger: true, run: () => api(`/admin/stories/${s.id}`, { method: "DELETE" }).then(refresh) })}><Trash2 className="w-3.5 h-3.5" />Delete</Act>
+                <Act danger testid={`delete-copyright-${s.id}`} onClick={() => ask({ title: `Remove “${s.title}” as copied work?`, body: "Deleted for good, and every page + the cover is fingerprinted so nobody can upload the same pictures again under another name.", confirmLabel: "Remove + block pages", danger: true, run: () => api(`/admin/stories/${s.id}?copyright=1`, { method: "DELETE" }).then(refresh) })}><AlertOctagon className="w-3.5 h-3.5" />Copyright — remove</Act>
               </div>
             </div>
           </li>
