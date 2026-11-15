@@ -4,7 +4,7 @@ import { Link, Redirect, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check, X, HelpCircle, Copy, ExternalLink, Loader2, ShieldCheck, BadgeCheck, ChevronDown, ChevronUp, Megaphone, AlertOctagon, Undo2, PauseCircle, Ban,
-  User as UserIcon, ScanEye, Trash2, EyeOff, Eye, UserMinus, LayoutDashboard, Flag, Users as UsersIcon, PenTool, FileCheck2, BookOpen, MessagesSquare, Settings as SettingsIcon, ScrollText, Menu, LogOut,
+  User as UserIcon, ScanEye, Trash2, EyeOff, Eye, UserMinus, LayoutDashboard, Flag, Users as UsersIcon, PenTool, FileCheck2, BookOpen, MessagesSquare, Settings as SettingsIcon, ScrollText, Menu, LogOut, ShieldAlert,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { card as cardBase, Filters, Empty, Pill, useConfirm, Act } from "@/components/admin/shared";
@@ -14,7 +14,7 @@ import { Users } from "@/components/admin/Users";
 import { Stories, CommunityAdmin } from "@/components/admin/Content";
 import { Notices, SiteSettings } from "@/components/admin/NoticesSettings";
 import { Deletions } from "@/components/admin/Deletions";
-import { FirstChapters, Transfers } from "@/components/admin/Review";
+import { FirstChapters, Transfers, CopyrightLog } from "@/components/admin/Review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -273,6 +273,7 @@ const SECTIONS = [
   { id: "applications", label: "Applications", icon: FileCheck2 },
   { id: "stories", label: "Stories", icon: BookOpen },
   { id: "first-chapters", label: "Upload review", icon: ScanEye },
+  { id: "copyright", label: "Copyright log", icon: ShieldAlert },
   { id: "community", label: "Community", icon: MessagesSquare },
   { id: "deletions", label: "Deletion requests", icon: Trash2 },
   { id: "notices", label: "Send notice", icon: Megaphone },
@@ -365,6 +366,7 @@ export default function Admin() {
         {current === "applications" && <Applications />}
         {current === "stories" && <Stories />}
         {current === "first-chapters" && <FirstChapters />}
+        {current === "copyright" && <CopyrightLog />}
         {current === "community" && <CommunityAdmin />}
         {current === "deletions" && <Deletions />}
         {current === "notices" && <Notices />}

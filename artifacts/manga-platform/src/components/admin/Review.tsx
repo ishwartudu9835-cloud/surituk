@@ -113,3 +113,75 @@ export function Transfers() {
     </div>
   );
 }
+
+/* ---------------- Copyright log ---------------- */
+
+type Offender = { id: number; name: string; slug: string | null; status: string; strikes: number; type: string; ownerUserId: number | null };
+type LogEvent = {
+  id: number; action: string; targetId: number | null; createdAt: string; adminName: string | null;
+  details: { name?: string; reason?: string; strikes?: number; suspended?: boolean; source?: string; title?: string | null; bannedPages?: number } | null;
+  creator: { id: number; name: string; slug: string | null; status: string; strikes: number; type: string } | null;
+};
+
+export function CopyrightLog() {
+  const qc = useQueryClient();
+  const { ask, node } = useConfirm();
+  const [tab, setTab] = useState<"strikes" | "history">("strikes");
+  const { data } = useQuery({ queryKey: ["admin-copyright-log"], queryFn: () => api<{ blockedPages: number; offenders: Offender[]; events: LogEvent[] }>("/admin/copyright-log") });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin-copyright-log"] });
+  const label = (e: LogEvent) =>
+    e.action === "creator.strike" ? `Strike ${e.details?.strikes ?? ""}/3${e.details?.suspended ? " — suspended" : ""}`
+    : e.action === "creator.clear_strikes" ? "Strikes cleared"
+    : e.action === "chapter.reject_copyright" ? `Chapter removed · ${e.details?.bannedPages ?? 0} pages blocked`
+    : e.action === "story.delete" ? `Story removed · ${e.details?.bannedPages ?? 0} pages blocked`
+    : `Chapter removed · ${e.details?.bannedPages ?? 0} pages blocked`;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        <div className={`${card} p-3`}><p className="text-2xl font-bold">{data?.offenders.length ?? "–"}</p><p className="text-xs text-muted-foreground">Creators with strikes</p></div>
+        <div className={`${card} p-3`}><p className="text-2xl font-bold">{data?.events.filter(e => e.action === "creator.strike").length ?? "–"}</p><p className="text-xs text-muted-foreground">Strikes given</p></div>
+        <div className={`${card} p-3`}><p className="text-2xl font-bold">{data?.blockedPages ?? "–"}</p><p className="text-xs text-muted-foreground">Pages blocked forever</p></div>
+      </div>
+      <Filters value={tab} onChange={setTab} options={[["strikes", "Who has strikes", data?.offenders.length], ["history", "History"]]} />
+
+      {tab === "strikes" && (
+        <ul className="space-y-2" data-testid="offenders">
+          {data?.offenders.map(o => (
+            <li key={o.id} className={`${card} p-3 flex flex-wrap items-center gap-2`}>
+              <Link href={`/creator/${o.slug ?? o.id}`} className="font-semibold hover:text-primary">{o.name}</Link>
+              <span className="text-xs text-muted-foreground">{o.type === "studio" ? "Studio" : "Creator"}</span>
+              <Pill tone={o.strikes >= 3 ? "red" : "amber"}>{o.strikes}/3 strikes</Pill>
+              {o.status !== "approved" && <Pill tone="red">{o.status}</Pill>}
+              <span className="ml-auto flex gap-2">
+                {o.ownerUserId && <Link href={`/admin/users?id=${o.ownerUserId}`} className="text-xs text-muted-foreground hover:text-foreground self-center">Owner</Link>}
+                <Act onClick={() => ask({ title: `Clear ${o.name}'s strikes?`, body: "Strikes go back to 0. It stays in the history.", confirmLabel: "Clear", run: () => api(`/admin/creators/${o.id}/clear-strikes`, { body: {} }).then(refresh) })}><X className="w-3.5 h-3.5" />Clear strikes</Act>
+              </span>
+            </li>
+          ))}
+          {data && data.offenders.length === 0 && <Empty>No creator has a strike right now.</Empty>}
+        </ul>
+      )}
+
+      {tab === "history" && (
+        <ul className="space-y-2" data-testid="copyright-history">
+          {data?.events.map(e => (
+            <li key={e.id} className={`${card} p-3 space-y-1`}>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Pill tone={e.action === "creator.clear_strikes" ? "green" : "red"}>{label(e)}</Pill>
+                {e.creator
+                  ? <Link href={`/creator/${e.creator.slug ?? e.creator.id}`} className="font-semibold hover:text-primary">{e.creator.name}</Link>
+                  : e.details?.name && <span className="font-semibold">{e.details.name}</span>}
+                <span className="text-xs text-muted-foreground ml-auto">{timeAgo(e.createdAt)}{e.adminName ? ` · by ${e.adminName}` : ""}</span>
+              </div>
+              {e.details?.title && <p className="text-sm text-foreground/90">{e.details.title}</p>}
+              {e.details?.reason && <p className="text-xs text-muted-foreground">Reason: {e.details.reason}</p>}
+            </li>
+          ))}
+          {data && data.events.length === 0 && <Empty>Nothing yet. Every copyright removal and strike shows up here.</Empty>}
+        </ul>
+      )}
+      {node}
+    </div>
+  );
+}

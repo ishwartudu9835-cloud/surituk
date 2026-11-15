@@ -3,6 +3,7 @@ import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import {
   db, usersTable, creatorsTable, mangaTable, chaptersTable, communityPostsTable, communityRepliesTable,
   reportsTable, notificationsTable, accountDeletionsTable, ownershipTransfersTable, teamMembersTable, creatorApplicationsTable, readingHistoryTable, bookmarksTable, genresTable,
+  bannedFingerprintsTable, adminAuditLogTable,
 } from "@workspace/db";
 import { requireAdmin } from "../lib/auth";
 import { audit, getSetting, setSetting } from "../lib/creatorProgram";
@@ -205,22 +206,51 @@ router.post("/admin/users/:id/action", requireAdmin, async (req, res): Promise<v
 
 /* ---------------- Creators: strikes ---------------- */
 
+/** One place for strikes: +1, suspend at 3, tell the owner, write the copyright log. */
+async function giveStrike(adminId: number, creatorId: number, reason: string, ctx: { source: "manual" | "chapter" | "story"; title?: string; removed?: string } = { source: "manual" }) {
+  const [c] = await db.update(creatorsTable).set({ strikes: sql`${creatorsTable.strikes} + 1` }).where(eq(creatorsTable.id, creatorId)).returning();
+  if (!c) return null;
+  let suspended = false;
+  if (c.strikes >= 3 && c.status === "approved") {
+    await db.update(creatorsTable).set({ status: "suspended" }).where(eq(creatorsTable.id, creatorId));
+    suspended = true;
+  }
+  if (c.ownerUserId) {
+    await notice([c.ownerUserId], `${ctx.removed ? `${ctx.removed} was removed. ` : ""}Strike ${c.strikes} of 3 on your creator account: ${reason.replace(/[.!]?$/, ".")}${suspended ? " Your account is now suspended." : " At 3 strikes the account is suspended."}`);
+  }
+  await audit(adminId, "creator.strike", "creator", creatorId, { name: c.name, reason, strikes: c.strikes, suspended, source: ctx.source, title: ctx.title ?? null });
+  return { strikes: c.strikes, suspended };
+}
+
 router.post("/admin/creators/:id/strike", requireAdmin, async (req, res): Promise<void> => {
   const id = num(req.params.id);
   const reason = String(req.body?.reason ?? "").trim().slice(0, 500);
   if (!reason) { res.status(400).json({ error: "Write the reason for the strike" }); return; }
-  const [c] = await db.update(creatorsTable).set({ strikes: sql`${creatorsTable.strikes} + 1` }).where(eq(creatorsTable.id, id)).returning();
-  if (!c) { res.status(404).json({ error: "Creator not found" }); return; }
-  let suspended = false;
-  if (c.strikes >= 3 && c.status === "approved") {
-    await db.update(creatorsTable).set({ status: "suspended" }).where(eq(creatorsTable.id, id));
-    suspended = true;
-  }
-  if (c.ownerUserId) {
-    await notice([c.ownerUserId], `Strike ${c.strikes} of 3 on your creator account: ${reason.replace(/[.!]?$/, ".")}${suspended ? " Your account is now suspended." : " At 3 strikes the account is suspended."}`);
-  }
-  await audit(req.user!.id, "creator.strike", "creator", id, { name: c.name, reason, strikes: c.strikes, suspended });
-  res.json({ ok: true, strikes: c.strikes, suspended });
+  const r = await giveStrike(req.user!.id, id, reason);
+  if (!r) { res.status(404).json({ error: "Creator not found" }); return; }
+  res.json({ ok: true, ...r });
+});
+
+/** Copyright log: who got strikes, for what, when — and who has strikes right now. */
+router.get("/admin/copyright-log", requireAdmin, async (_req, res): Promise<void> => {
+  const events = await db.select({
+    id: adminAuditLogTable.id, action: adminAuditLogTable.action, targetId: adminAuditLogTable.targetId,
+    details: adminAuditLogTable.details, createdAt: adminAuditLogTable.createdAt, adminName: usersTable.displayName,
+  }).from(adminAuditLogTable).leftJoin(usersTable, eq(adminAuditLogTable.adminUserId, usersTable.id))
+    .where(or(inArray(adminAuditLogTable.action, ["creator.strike", "creator.clear_strikes", "chapter.reject_copyright"]),
+      and(inArray(adminAuditLogTable.action, ["story.delete", "chapter.delete"]), sql`(${adminAuditLogTable.details}->>'copyright')::boolean = true`)))
+    .orderBy(desc(adminAuditLogTable.createdAt)).limit(300);
+  const ids = [...new Set(events.filter(e => e.action.startsWith("creator.")).map(e => e.targetId!).filter(Boolean))];
+  const live = ids.length ? await db.select({ id: creatorsTable.id, name: creatorsTable.name, slug: creatorsTable.slug, status: creatorsTable.status, strikes: creatorsTable.strikes, type: creatorsTable.type })
+    .from(creatorsTable).where(inArray(creatorsTable.id, ids)) : [];
+  const byId = new Map(live.map(c => [c.id, c]));
+  const offenders = await db.select({ id: creatorsTable.id, name: creatorsTable.name, slug: creatorsTable.slug, status: creatorsTable.status, strikes: creatorsTable.strikes, type: creatorsTable.type, ownerUserId: creatorsTable.ownerUserId })
+    .from(creatorsTable).where(sql`${creatorsTable.strikes} > 0 AND ${creatorsTable.status} <> 'deleted'`).orderBy(desc(creatorsTable.strikes)).limit(200);
+  const [{ blocked }] = await db.select({ blocked: sql<number>`count(*)::int` }).from(bannedFingerprintsTable);
+  res.json({
+    blockedPages: blocked, offenders,
+    events: events.map(e => ({ ...e, createdAt: iso(e.createdAt), creator: e.action.startsWith("creator.") && e.targetId ? byId.get(e.targetId) ?? null : null })),
+  });
 });
 
 router.post("/admin/creators/:id/clear-strikes", requireAdmin, async (req, res): Promise<void> => {
@@ -282,12 +312,15 @@ router.delete("/admin/stories/:id", requireAdmin, async (req, res): Promise<void
   const id = num(req.params.id);
   // Removed for copyright → its pages are remembered, so the same pictures can't be uploaded again under another name.
   const copyright = req.query.copyright === "1";
-  const banned = copyright ? await banStoryPages(id, "Removed for copyright") : 0;
+  const why = String(req.query.reason ?? "").trim().slice(0, 500) || "Copied / copyrighted work";
+  const [owner] = copyright ? await db.select({ creatorId: mangaTable.creatorId, title: mangaTable.title }).from(mangaTable).where(eq(mangaTable.id, id)) : [];
+  const banned = copyright ? await banStoryPages(id, why) : 0;
   const m = await deleteStory(id);
   if (!m) { res.status(404).json({ error: "Story not found" }); return; }
   const [c] = await db.select({ ownerUserId: creatorsTable.ownerUserId }).from(creatorsTable).where(eq(creatorsTable.id, m.creatorId));
   if (c?.ownerUserId) await notice([c.ownerUserId], `"${m.title}" was removed by Surituk for breaking the rules.`);
-  await audit(req.user!.id, "story.delete", "manga", id, { title: m.title, copyright, bannedPages: banned });
+  await audit(req.user!.id, "story.delete", "manga", id, { title: m.title, copyright, bannedPages: banned, reason: copyright ? why : null, name: owner ? (await db.select({ n: creatorsTable.name }).from(creatorsTable).where(eq(creatorsTable.id, owner.creatorId)))[0]?.n ?? null : null });
+  if (copyright && owner) await giveStrike(req.user!.id, owner.creatorId, why, { source: "story", title: owner.title, removed: `Your story "${owner.title}"` });
   res.json({ ok: true });
 });
 
@@ -298,9 +331,13 @@ router.delete("/admin/chapters/:id", requireAdmin, async (req, res): Promise<voi
   if (!old) { res.status(404).json({ error: "Chapter not found" }); return; }
   const [m0] = await db.select({ title: mangaTable.title }).from(mangaTable).where(eq(mangaTable.id, old.mangaId));
   const banned = copyright ? await banPages(old.pages ?? [], m0?.title ?? "", "Removed for copyright") : 0;
+  if (copyright) {
+    const [mc] = await db.select({ creatorId: mangaTable.creatorId }).from(mangaTable).where(eq(mangaTable.id, old.mangaId));
+    if (mc) await giveStrike(req.user!.id, mc.creatorId, "Copied / copyrighted work", { source: "chapter", title: `${m0?.title} — Chapter ${old.chapterNumber}`, removed: `"${m0?.title}" Chapter ${old.chapterNumber}` });
+  }
   const [ch] = await db.delete(chaptersTable).where(eq(chaptersTable.id, id)).returning();
   if (!old.needsReview || old.copyrightFlags === null) await db.update(mangaTable).set({ chapterCount: sql`greatest(${mangaTable.chapterCount} - 1, 0)` }).where(eq(mangaTable.id, ch.mangaId));
-  await audit(req.user!.id, "chapter.delete", "chapter", id, { mangaId: ch.mangaId, number: ch.chapterNumber, copyright, bannedPages: banned });
+  await audit(req.user!.id, "chapter.delete", "chapter", id, { mangaId: ch.mangaId, number: ch.chapterNumber, copyright, bannedPages: banned, title: `${m0?.title} — Chapter ${ch.chapterNumber}` });
   res.json({ ok: true });
 });
 
@@ -465,7 +502,7 @@ router.get("/admin/chapter-review", requireAdmin, async (_req, res): Promise<voi
 });
 
 async function ownerOfManga(mangaId: number) {
-  const [r] = await db.select({ owner: creatorsTable.ownerUserId, creatorId: mangaTable.creatorId, title: mangaTable.title, isPublished: mangaTable.isPublished })
+  const [r] = await db.select({ owner: creatorsTable.ownerUserId, creatorId: mangaTable.creatorId, creatorName: creatorsTable.name, title: mangaTable.title, isPublished: mangaTable.isPublished })
     .from(mangaTable).innerJoin(creatorsTable, eq(mangaTable.creatorId, creatorsTable.id)).where(eq(mangaTable.id, mangaId));
   return r;
 }
@@ -499,11 +536,9 @@ router.post("/admin/chapter-review/:id/reject", requireAdmin, async (req, res): 
   const banned = copyright ? await banPages(old.pages ?? [], m?.title ?? "", reason) : 0;
   await db.delete(chaptersTable).where(eq(chaptersTable.id, id));
   if (!old.needsReview || old.copyrightFlags === null) await db.update(mangaTable).set({ chapterCount: sql`greatest(${mangaTable.chapterCount} - 1, 0)` }).where(eq(mangaTable.id, old.mangaId));
-  if (copyright && m) await db.update(creatorsTable).set({ strikes: sql`${creatorsTable.strikes} + 1` }).where(eq(creatorsTable.id, m.creatorId));
-  if (m?.owner) await notice([m.owner], copyright
-    ? `⚠️ "${m.title}" Chapter ${old.chapterNumber} was removed: it is copied or copyrighted work. Your account got a strike — repeated strikes lead to a ban. Reason: ${reason}`
-    : `"${m.title}" Chapter ${old.chapterNumber} didn't pass review and was removed. Reason: ${reason}`);
-  await audit(req.user!.id, copyright ? "chapter.reject_copyright" : "chapter.reject", "chapter", id, { reason, bannedPages: banned, mangaId: old.mangaId });
+  if (copyright && m) await giveStrike(req.user!.id, m.creatorId, reason, { source: "chapter", title: `${m.title} — Chapter ${old.chapterNumber}`, removed: `⚠️ "${m.title}" Chapter ${old.chapterNumber} (copied work)` });
+  else if (m?.owner) await notice([m.owner], `"${m.title}" Chapter ${old.chapterNumber} didn't pass review and was removed. Reason: ${reason}`);
+  await audit(req.user!.id, copyright ? "chapter.reject_copyright" : "chapter.reject", "chapter", id, { reason, bannedPages: banned, mangaId: old.mangaId, name: m?.creatorName ?? null, title: m ? `${m.title} — Chapter ${old.chapterNumber}` : null });
   res.json({ ok: true, bannedPages: banned });
 });
 

@@ -141,7 +141,8 @@ router.post("/manga/:mangaId/chapters", requireCreator, async (req, res): Promis
   res.status(201).json({
     ...ch,
     inReview: needsReview,
-    reviewReasons: needsReview ? flags.map(f => f.kind === "new_creator" ? "New creators' first chapters are checked by our team" : f.detail) : [],
+    // The why (matched sites, fingerprints) is for admins only.
+    reviewReasons: [],
     mangaTitle: null,
     pages: ch.pages ?? [],
     createdAt: ch.createdAt.toISOString(),

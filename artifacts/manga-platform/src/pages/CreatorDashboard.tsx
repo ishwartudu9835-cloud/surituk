@@ -174,7 +174,7 @@ function UploadChapter({ myManga }: { myManga: { id: number; title: string; chap
       const r = await api<{ inReview?: boolean; reviewReasons?: string[] }>(`/manga/${mangaId}/chapters`, { body: { chapterNumber: Number(num), title, pages: urls, ownershipConfirmed: owns } });
       qc.invalidateQueries();
       setMsg(r?.inReview
-        ? { ok: true, text: `Chapter ${num} uploaded and sent for review — readers will see it once our team approves it (usually within 24 hours). ${(r.reviewReasons ?? []).join(" · ")}` }
+        ? { ok: true, text: `Chapter ${num} uploaded and sent for review. Readers will see it once our team approves it (usually within 24 hours).` }
         : { ok: true, text: `Chapter ${num} published with ${urls.length} pages!` });
       setFiles([]); setTitle(""); setNum(String(Number(num) + 1));
     } catch (e: any) {
