@@ -5,7 +5,7 @@ import { notifySubscribers } from "../lib/notify";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import {
   db, communityPostsTable, communityRepliesTable, communityLikesTable, communityPollVotesTable,
-  usersTable, creatorsTable, mangaTable, mangaRatingsTable,
+  usersTable, creatorsTable, mangaTable, mangaRatingsTable, notificationsTable,
 } from "@workspace/db";
 
 /**
@@ -184,6 +184,33 @@ router.get("/community/posts", async (req, res): Promise<void> => {
   res.json(await decorate(req, rows));
 });
 
+/** One post (opened from a notification). */
+router.get("/community/posts/:id", async (req, res): Promise<void> => {
+  const id = num(req.params.id);
+  const conds: SQL[] = [eq(communityPostsTable.id, id)];
+  if (!isAdmin(req)) conds.push(eq(communityPostsTable.hidden, false));
+  const rows = (await selectPosts().where(and(...conds))) as PostRow[];
+  if (!rows.length) { res.status(404).json({ error: "This post was removed" }); return; }
+  res.json((await decorate(req, rows))[0]);
+});
+
+/** Tell the post's author someone commented. Unread ones for the same post are merged so a busy post is one line, not fifty. */
+async function notifyComment(postId: number, commenterId: number, commenterName: string, text: string) {
+  try {
+    const [p] = await db.select({ authorId: communityPostsTable.authorId, title: communityPostsTable.title }).from(communityPostsTable).where(eq(communityPostsTable.id, postId));
+    if (!p || p.authorId === commenterId) return;
+    const snippet = text.length > 80 ? `${text.slice(0, 80)}…` : text;
+    const [open] = await db.select({ id: notificationsTable.id, message: notificationsTable.message }).from(notificationsTable)
+      .where(and(eq(notificationsTable.userId, p.authorId), eq(notificationsTable.type, "comment"), eq(notificationsTable.relatedId, postId), eq(notificationsTable.isRead, false)));
+    if (open) {
+      const n = Number(open.message.match(/^(\d+) new comments/)?.[1] ?? 1) + 1;
+      await db.update(notificationsTable).set({ message: `${n} new comments on "${p.title}" — latest from ${commenterName}: "${snippet}"`, createdAt: new Date() }).where(eq(notificationsTable.id, open.id));
+    } else {
+      await db.insert(notificationsTable).values({ userId: p.authorId, type: "comment", relatedId: postId, message: `${commenterName} commented on "${p.title}": "${snippet}"` });
+    }
+  } catch { /* a missed notification never blocks the comment */ }
+}
+
 router.post("/community/posts", requireAuth, async (req, res): Promise<void> => {
   if (!canPost(req)) { res.status(403).json({ error: "Only approved creators can start a post. You can reply to any post." }); return; }
   if ((req.user as { blocked?: boolean }).blocked) { res.status(403).json({ error: "Your account can't post right now." }); return; }
@@ -315,6 +342,7 @@ router.post("/community/posts/:id/replies", requireAuth, async (req, res): Promi
   const [reply] = await db.insert(communityRepliesTable).values({ postId: id, authorId: req.user!.id, content }).returning();
   await db.update(communityPostsTable).set({ replies: sql`${communityPostsTable.replies} + 1` }).where(eq(communityPostsTable.id, id));
   const [u] = await db.select({ displayName: usersTable.displayName, avatar: usersTable.avatar, username: usersTable.username }).from(usersTable).where(eq(usersTable.id, req.user!.id));
+  void notifyComment(id, req.user!.id, u?.displayName ?? "A reader", content);
   res.status(201).json({
     id: reply.id, content: reply.content, authorId: reply.authorId,
     authorName: u?.displayName ?? "Reader", authorAvatar: u?.avatar ?? "", authorUsername: u?.username ?? null,

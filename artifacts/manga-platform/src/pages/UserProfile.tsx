@@ -67,7 +67,13 @@ export default function UserProfile() {
     reward: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
     system: "bg-white/10 text-muted-foreground border-white/20",
     post: "bg-primary/20 text-primary border-primary/30",
+    comment: "bg-sky-500/20 text-sky-300 border-sky-500/30",
   };
+  const notifHref = (n: { type: string; relatedId?: number | null }) =>
+    !n.relatedId ? null
+    : n.type === "comment" || n.type === "post" ? `/community/post/${n.relatedId}`
+    : n.type === "new_chapter" ? `/manga/${n.relatedId}`
+    : null;
 
   return (
     <div className="container px-4 py-8 pb-16">
@@ -168,16 +174,22 @@ export default function UserProfile() {
           <div className="space-y-2">
             {!notifications || notifications.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground border border-white/5 rounded-xl">No notifications</div>
-            ) : notifications.map(n => (
-              <div key={n.id} className={`flex items-start gap-3 p-4 rounded-xl border transition-all ${n.isRead ? "border-white/5 bg-card/10" : "border-primary/20 bg-primary/5"}`} data-testid={`notif-${n.id}`}>
+            ) : notifications.map(n => {
+              const href = notifHref(n as never);
+              const Row = ({ children }: { children: React.ReactNode }) => href
+                ? <Link href={href} className={`flex items-start gap-3 p-4 rounded-xl border transition-all hover:border-primary/40 ${n.isRead ? "border-white/5 bg-card/10" : "border-primary/20 bg-primary/5"}`} data-testid={`notif-${n.id}`}>{children}</Link>
+                : <div className={`flex items-start gap-3 p-4 rounded-xl border transition-all ${n.isRead ? "border-white/5 bg-card/10" : "border-primary/20 bg-primary/5"}`} data-testid={`notif-${n.id}`}>{children}</div>;
+              return (
+              <Row key={n.id}>
                 <Badge className={`${notifTypeColor[n.type] ?? ""} text-xs shrink-0`}>{n.type.replace("_"," ")}</Badge>
                 <div className="flex-1">
                   <p className="text-sm">{n.message}</p>
                   <p className="text-xs text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
                 </div>
                 {!n.isRead && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
-              </div>
-            ))}
+              </Row>
+              );
+            })}
           </div>
         </TabsContent>
         {isOwn && isCreator(me) && (
@@ -194,7 +206,7 @@ export default function UserProfile() {
                     { tab: "upload-chapter", label: "Upload Chapter", hint: "Images or PDF", icon: <Upload className="w-5 h-5 text-primary" /> },
                     { tab: "upload-manga", label: "New Graphic Novel", hint: "Start a new series", icon: <PenTool className="w-5 h-5 text-primary" /> },
 
-                    { tab: "settings", label: "Creator profile", hint: "Photo, banner, UPI", icon: <SettingsIcon className="w-5 h-5 text-muted-foreground" /> },
+                    { tab: "settings", label: "Creator profile", hint: "Photo, banner, links", icon: <SettingsIcon className="w-5 h-5 text-muted-foreground" /> },
                   ].map(i => (
                     <Link key={i.tab} href={`/creator-dashboard?tab=${i.tab}`} className="flex items-center gap-3 p-4 rounded-xl border border-border hover:border-primary/50 hover:bg-white/5 transition-colors">
                       {i.icon}

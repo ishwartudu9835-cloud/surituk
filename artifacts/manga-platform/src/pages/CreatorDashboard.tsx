@@ -12,8 +12,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import {
   Eye, Heart, Users, BookOpen, Upload, BarChart2, Home, ChevronRight, CheckCircle, Store, Wallet, Settings,
-  Loader2, ArrowUp, ArrowDown, X, FileUp, Package, Plus, IndianRupee,
+  Loader2, ArrowUp, ArrowDown, X, FileUp, Package, Plus, IndianRupee, MessagesSquare,
 } from "lucide-react";
+import { PostFeed, NewPostButton } from "@/components/CommunityPosts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,13 +29,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { INDIAN_STATES } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-type Section = "overview" | "manga" | "upload-manga" | "upload-chapter" | "store" | "sales" | "team" | "settings" | "followers";
+type Section = "overview" | "manga" | "upload-manga" | "upload-chapter" | "posts" | "store" | "sales" | "team" | "settings" | "followers";
 type MySeries = { id: number; title: string; coverImage: string; chapterCount: number; views: number; isPublished: boolean; isMature: boolean; genre: string };
 const sidebarItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <BarChart2 className="w-4 h-4" /> },
   { id: "manga", label: "My Graphic Novels", icon: <BookOpen className="w-4 h-4" /> },
   { id: "upload-manga", label: "New Graphic Novel", icon: <Upload className="w-4 h-4" /> },
   { id: "upload-chapter", label: "Upload Chapter", icon: <Upload className="w-4 h-4" /> },
+  { id: "posts", label: "My Posts", icon: <MessagesSquare className="w-4 h-4" /> },
   ...(FEATURES.store ? [
     { id: "store" as Section, label: "Sell Books", icon: <Store className="w-4 h-4" /> },
     { id: "sales" as Section, label: "Sales & Payouts", icon: <Wallet className="w-4 h-4" /> },
@@ -559,7 +561,6 @@ function CreatorSettings() {
           {c && c.status === "approved" && <Button asChild variant="outline"><Link href={creatorHref(c as never)}>View public page</Link></Button>}
         </div>
       </form>
-      <p className="text-xs text-muted-foreground mt-4">Payment details (UPI) are asked only when your earnings reach the minimum payout.</p>
     </div>
   );
 }
@@ -717,6 +718,16 @@ export default function CreatorDashboard() {
         {current === "sales" && <Sales goSettings={() => setActive("settings")} />}
         {current === "team" && <StudioTeam />}
         {current === "followers" && <Followers />}
+        {current === "posts" && (
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+              <h2 className="text-2xl font-bold">My Posts</h2>
+              <NewPostButton compact />
+            </div>
+            <p className="text-sm text-muted-foreground mb-5">Everything {me.creator?.name ?? "you"} posted, newest first. These show on your creator page and in Community. You get a notification when someone comments.</p>
+            <PostFeed creatorId={me.creatorId!} emptyText="You haven't posted yet. Share an update, a sneak peek or ask your readers a question." />
+          </div>
+        )}
         {current === "settings" && <CreatorSettings />}
       </main>
     </div>

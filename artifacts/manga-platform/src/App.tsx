@@ -11,6 +11,7 @@ import ChapterReader from "./pages/ChapterReader";
 import Leaderboard from "./pages/Leaderboard";
 import Contests from "./pages/Contests";
 import Community from "./pages/Community";
+import CommunityPostPage from "./pages/CommunityPost";
 import CreatorProfile from "./pages/CreatorProfile";
 import CreatorDashboard from "./pages/CreatorDashboard";
 import UserProfile from "./pages/UserProfile";
@@ -181,7 +182,7 @@ function Footer() {
   return (
     <footer className="w-full border-t border-border bg-background py-8 mt-16">
       <div className="container px-4">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
               <img src={logoMark} alt="Surituk" className="w-8 h-8 object-contain" />
@@ -203,15 +204,6 @@ function Footer() {
               <li><Link href="/about" className="hover:text-primary transition-colors">About</Link></li>
               <li><Link href="/contact" className="hover:text-primary transition-colors">Contact</Link></li>
               <li><Link href="/grievance" className="hover:text-primary transition-colors">Grievance Officer</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="font-semibold mb-3 text-sm">Genres</h3>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/genres/action" className="hover:text-primary transition-colors">Action</Link></li>
-              <li><Link href="/genres/romance" className="hover:text-primary transition-colors">Romance</Link></li>
-              <li><Link href="/genres/fantasy" className="hover:text-primary transition-colors">Fantasy</Link></li>
-              <li><Link href="/genres/horror" className="hover:text-primary transition-colors">Horror</Link></li>
             </ul>
           </div>
           <div>
@@ -289,6 +281,7 @@ function Router() {
             <Route path="/leaderboard" component={Leaderboard} />
             {FEATURES.contests && <Route path="/contests" component={Contests} />}
             <Route path="/community" component={Community} />
+            <Route path="/community/post/:id" component={CommunityPostPage} />
             <Route path="/creator/:creatorId" component={CreatorProfile} />
             <Route path="/creator-dashboard" component={CreatorDashboard} />
             <Route path="/profile" component={UserProfile} />

@@ -306,11 +306,11 @@ function Comments({ post, onCount }: { post: Post; onCount: (delta: number) => v
 
 /* ---------------- One post ---------------- */
 
-export function PostCard({ post: initial, index }: { post: Post; index: number }) {
+export function PostCard({ post: initial, index, openComments = false }: { post: Post; index: number; openComments?: boolean }) {
   const { me } = useAuth();
   const qc = useQueryClient();
   const [post, setPost] = useState(initial);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openComments);
   const [zoom, setZoom] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const cfg = typeConfig[post.type] ?? typeConfig.discussion;
