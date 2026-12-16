@@ -106,9 +106,31 @@ const PAGES: Record<string, Page> = {
         "A deletion may be put on hold if there's an open legal or copyright complaint about the account.",
       ]) },
       { title: "Children", body: "Users under 18 need a parent or guardian's consent. We don't show 18+ stories to anyone who hasn't confirmed they're an adult, and we don't target ads at children." },
-      { title: "Cookies and storage", body: "We store a sign-in token in your browser so you stay logged in. If ads are enabled, Google may use cookies to show ads; you can manage this in your Google ad settings." },
+      { title: "Cookies and storage", body: <>We store a sign-in token in your browser so you stay logged in. Google may use cookies to show ads — personalised only if you allow it. Details and your choices: <Link href="/cookies" className="text-primary underline">Cookie Policy</Link>.</> },
       { title: "Security", body: "Data is sent over HTTPS, access is limited to the team, and admin actions are recorded in an audit log. If a breach affects you, we'll tell you and the Data Protection Board as the law requires." },
       { title: "Contact", body: <>Questions or requests: <GrievanceContact />.</> },
+    ],
+  },
+
+  cookies: {
+    title: "Cookie Policy",
+    intro: <>Cookies and browser storage are small pieces of data saved in your browser. This page explains what Surituk saves and how you choose. You can change your choice any time with <b>Cookie settings</b> at the bottom of every page.</>,
+    sections: [
+      { title: "Necessary (always on)", body: ul([
+        "Sign-in token — keeps you logged in (stored in your browser, not shared with anyone).",
+        "Your settings — like which creator account you're working as, and your cookie choice.",
+        "Security — helps stop fake accounts and abuse.",
+        "Without these the site can't work, so they can't be switched off.",
+      ]) },
+      { title: "Advertising (your choice)", body: ul([
+        <>Surituk shows ads from <b>Google AdSense</b>. Ads keep reading free and pay our creators.</>,
+        <><b>Accept all:</b> Google may use cookies to show ads based on your interests and to measure them.</>,
+        <><b>Only necessary:</b> you still see ads, but they're not personalised — Google uses only basic information such as the page you're on and your rough location.</>,
+        <>Until you choose, no ads are requested.</>,
+        <>How Google uses this data: <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="text-primary underline">policies.google.com/technologies/partner-sites</a>. You can also manage Google ads at <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">adssettings.google.com</a>.</>,
+      ]) },
+      { title: "Children", body: "We don't allow personalised ads to be targeted at children." },
+      { title: "Changing your mind", body: <>Press <b>Cookie settings</b> in the footer, or clear this site's data in your browser. Questions: <GrievanceContact />.</> },
     ],
   },
 

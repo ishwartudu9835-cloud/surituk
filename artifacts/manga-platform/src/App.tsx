@@ -17,6 +17,8 @@ import CreatorDashboard from "./pages/CreatorDashboard";
 import UserProfile from "./pages/UserProfile";
 import GenrePage from "./pages/GenrePage";
 import InfoPage from "./pages/InfoPages";
+import { CookieBanner } from "./components/CookieBanner";
+import { openConsent } from "./lib/consent";
 import Login from "./pages/Login";
 import Store from "./pages/Store";
 import StoreProduct from "./pages/StoreProduct";
@@ -213,6 +215,8 @@ function Footer() {
               <li><Link href="/privacy" className="hover:text-primary transition-colors">Privacy</Link></li>
               <li><Link href="/guidelines" className="hover:text-primary transition-colors">Community Guidelines</Link></li>
               <li><Link href="/copyright" className="hover:text-primary transition-colors">Copyright</Link></li>
+              <li><Link href="/cookies" className="hover:text-primary transition-colors">Cookie Policy</Link></li>
+              <li><button onClick={openConsent} className="hover:text-primary transition-colors text-left" data-testid="cookie-settings-link">Cookie settings</button></li>
             </ul>
           </div>
         </div>
@@ -246,6 +250,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <OnboardingGate />
       <main className="flex-1">{children}</main>
       <Footer />
+      <CookieBanner />
     </div>
   );
 }
@@ -302,6 +307,7 @@ function Router() {
             <Route path="/contact" component={InfoPage} />
             <Route path="/terms" component={InfoPage} />
             <Route path="/privacy" component={InfoPage} />
+            <Route path="/cookies" component={InfoPage} />
             <Route path="/dmca" component={InfoPage} />
             <Route path="/copyright" component={InfoPage} />
             <Route path="/guidelines" component={InfoPage} />

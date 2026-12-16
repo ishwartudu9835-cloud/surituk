@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { applyConsent, getConsent } from "@/lib/consent";
 
 /**
  * Google AdSense slot.
@@ -15,6 +16,7 @@ const SLOTS: Record<string, string | undefined> = {
 let scriptAdded = false;
 function ensureScript() {
   if (scriptAdded || !CLIENT) return;
+  applyConsent(getConsent());
   if (document.querySelector('script[src*="adsbygoogle.js"]')) { scriptAdded = true; return; }
   scriptAdded = true;
   const s = document.createElement("script");
@@ -24,7 +26,6 @@ function ensureScript() {
   document.head.appendChild(s);
 }
 
-declare global { interface Window { adsbygoogle?: unknown[] } }
 
 export function AdSlot({ kind = "banner", className = "" }: { kind?: "banner" | "inArticle" | "reader"; className?: string }) {
   const ref = useRef<HTMLModElement>(null);

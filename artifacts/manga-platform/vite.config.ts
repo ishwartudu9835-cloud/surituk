@@ -26,7 +26,11 @@ function adsense(): Plugin {
     name: "surituk-adsense",
     transformIndexHtml() {
       if (!/^ca-pub-\d+$/.test(adsenseClient)) return [];
+      // Cookie consent must be applied before AdSense loads: no choice yet → ads paused; "necessary" → non-personalised.
+      const consent = `(function(){var c=null;try{var v=JSON.parse(localStorage.getItem("surituk.consent")||"null");if(v&&v.v===1)c=v.choice}catch(e){}`
+        + `var a=window.adsbygoogle=window.adsbygoogle||[];a.requestNonPersonalizedAds=c==="all"?0:1;a.pauseAdRequests=c?0:1;})();`;
       return [
+        { tag: "script", children: consent, injectTo: "head-prepend" },
         { tag: "meta", attrs: { name: "google-adsense-account", content: adsenseClient }, injectTo: "head" },
         { tag: "script", attrs: { async: true, crossorigin: "anonymous", src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}` }, injectTo: "head" },
       ];
