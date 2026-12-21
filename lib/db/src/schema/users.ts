@@ -19,6 +19,8 @@ export const usersTable = pgTable("users", {
   completedManga: integer("completed_manga").notNull().default(0),
   isAdult: boolean("is_adult").notNull().default(false),
   favoriteGenres: text("favorite_genres").array().notNull().default([]),
+  /** male | female | other — optional, never shown publicly. */
+  gender: text("gender"),
   uiLanguage: text("ui_language").notNull().default("en"),
   onboarded: boolean("onboarded").notNull().default(false),
   /** Blocked by an admin from posting, replying, liking, voting and rating. */

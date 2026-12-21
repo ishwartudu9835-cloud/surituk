@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { Loader2, User, Briefcase, ShieldAlert } from "lucide-react";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -14,18 +15,20 @@ import { useAuth } from "@/lib/auth";
 
 function ProfileSettings() {
   const { me, refresh } = useAuth();
-  const [f, setF] = useState({ displayName: "", username: "", bio: "", avatar: "", isAdult: false, favoriteGenres: [] as string[], uiLanguage: "en" as "en" | "hi" });
+  const qc = useQueryClient();
+  const [f, setF] = useState({ displayName: "", username: "", bio: "", avatar: "", isAdult: false, favoriteGenres: [] as string[], uiLanguage: "en" as "en" | "hi", gender: null as "male" | "female" | "other" | null });
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (me) setF({ displayName: me.displayName, username: me.username, bio: me.bio ?? "", avatar: me.avatar.startsWith("http") ? me.avatar : "", isAdult: me.isAdult, favoriteGenres: me.favoriteGenres, uiLanguage: me.uiLanguage });
+    if (me) setF({ displayName: me.displayName, username: me.username, bio: me.bio ?? "", avatar: me.avatar.startsWith("http") ? me.avatar : "", isAdult: me.isAdult, favoriteGenres: me.favoriteGenres, uiLanguage: me.uiLanguage, gender: me.gender ?? null });
   }, [me]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null);
     try {
       await api("/me/profile", { method: "PATCH", body: { ...f, avatar: f.avatar || undefined } });
+      await qc.invalidateQueries({ queryKey: ["for-you"] });
       await refresh();
       setMsg({ ok: true, t: "Saved" });
     } catch (e) { setMsg({ ok: false, t: (e as Error).message }); }
@@ -46,7 +49,16 @@ function ProfileSettings() {
         </div>
       </div>
       <div className="rounded-2xl border border-border bg-card/50 p-6 space-y-5">
-        <div><label className="text-sm font-medium mb-2 block">Favourite genres</label><GenrePicker value={f.favoriteGenres} onChange={favoriteGenres => setF({ ...f, favoriteGenres })} /></div>
+        <div><label className="text-sm font-medium mb-2 block">Favourite genres <span className="text-muted-foreground font-normal">(we suggest stories from these)</span></label><GenrePicker value={f.favoriteGenres} onChange={favoriteGenres => setF({ ...f, favoriteGenres })} max={10} /></div>
+        <div>
+          <label className="text-sm font-medium mb-2 block">Gender <span className="text-muted-foreground font-normal">(private)</span></label>
+          <div className="flex flex-wrap gap-2">
+            {([["male", "Male"], ["female", "Female"], ["other", "Other"], [null, "Prefer not to say"]] as const).map(([v, l]) => (
+              <button key={l} type="button" onClick={() => setF({ ...f, gender: v })}
+                className={`h-9 px-3.5 rounded-full border text-sm ${f.gender === v ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-white/5"}`}>{l}</button>
+            ))}
+          </div>
+        </div>
         <div>
           <label className="text-sm font-medium mb-2 block">Language</label>
           <div className="flex gap-2">

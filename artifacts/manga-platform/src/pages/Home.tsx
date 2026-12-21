@@ -5,7 +5,6 @@ import { ReaderRows } from "@/components/ReaderRows";
 import { Link } from "wouter";
 import { 
   useGetFeaturedManga, 
-  useGetPlatformStats,
   useGetTrendingManga,
   useGetNewReleases,
   useGetLatestChapters,
@@ -22,7 +21,6 @@ import { motion } from "framer-motion";
 
 export default function Home() {
   const { data: featured } = useGetFeaturedManga();
-  const { data: stats } = useGetPlatformStats();
   const { data: trending } = useGetTrendingManga({ limit: 10 });
   const { data: newReleases } = useGetNewReleases({ limit: 6 });
   const { data: latestChapters } = useGetLatestChapters({ limit: 8 });
@@ -98,21 +96,6 @@ export default function Home() {
           </div>
         )}
       </section>
-
-      {/* Numbers, kept quiet */}
-      {stats && (
-        <section className="container px-4 -mt-4 md:-mt-8">
-          <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted-foreground">
-            {[[stats.totalManga, "stories"], [stats.totalCreators, "creators"], [stats.totalChapters, "chapters"], [stats.totalReaders, "readers"]].map(([n, l]) => (
-              <div key={String(l)} className="flex items-baseline gap-1.5">
-                <dt className="sr-only">{l}</dt>
-                <dd className="font-display text-xl font-bold text-foreground">{formatCount(Number(n))}</dd>
-                <span>{l}</span>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
 
       <ReaderRows />
 
@@ -218,7 +201,7 @@ export default function Home() {
               >
                 <div className="absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-300" style={{ backgroundColor: genre.color }} />
                 <h3 className="font-bold text-lg mb-1" style={{ color: genre.color }}>{genre.name}</h3>
-                <p className="text-xs text-muted-foreground">{genre.mangaCount} titles</p>
+                
               </div>
             </Link>
           )) : (

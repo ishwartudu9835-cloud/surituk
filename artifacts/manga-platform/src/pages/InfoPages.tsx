@@ -81,7 +81,7 @@ const PAGES: Record<string, Page> = {
     sections: [
       { title: "What we collect", body: ul([
         "Account: email, name, username, profile photo, and Google ID if you sign in with Google.",
-        "Profile choices: favourite genres, language, and whether you confirmed you are 18 or older.",
+        "Profile choices: favourite genres, language, your gender if you choose to give it (never shown to anyone else), and whether you confirmed you are 18 or older. We use your genres to suggest stories.",
         "Activity: stories you read, bookmarks, reading progress, ratings, likes, votes, comments and posts.",
         "Creators: details in your application (legal name, pen or studio name, city, state, social links, mobile number).",
         "Technical: IP address and basic logs, used for security and to stop fake accounts.",

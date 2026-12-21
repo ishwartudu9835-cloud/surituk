@@ -124,6 +124,7 @@ export function publicUser(u: User) {
     creatorId: u.creatorId,
     isAdult: u.isAdult,
     favoriteGenres: u.favoriteGenres ?? [],
+    gender: u.gender ?? null,
     uiLanguage: u.uiLanguage,
     onboarded: u.onboarded,
   };

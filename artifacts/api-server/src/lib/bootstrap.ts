@@ -33,6 +33,7 @@ export async function runMigrations() {
     // --- users ---
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_adult boolean NOT NULL DEFAULT false`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_genres text[] NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS gender text`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_language text NOT NULL DEFAULT 'en'`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarded boolean NOT NULL DEFAULT false`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by integer`,

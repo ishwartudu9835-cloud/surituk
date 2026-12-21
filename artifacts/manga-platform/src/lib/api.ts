@@ -93,7 +93,7 @@ export const rupees = (paise: number | null | undefined) =>
 export type Me = {
   id: number; username: string; displayName: string; email: string | null; avatar: string; bio: string | null;
   role: "reader" | "creator" | "admin"; creatorId: number | null;
-  isAdult: boolean; favoriteGenres: string[]; uiLanguage: "en" | "hi"; onboarded: boolean;
+  isAdult: boolean; favoriteGenres: string[]; uiLanguage: "en" | "hi"; onboarded: boolean; gender: "male" | "female" | "other" | null;
   creator: {
     id: number; name: string; type: "individual" | "studio"; status: "pending" | "approved" | "suspended" | "banned" | "revoked" | "deleted";
     studioName: string | null; bio: string | null; avatar: string; banner: string | null; city: string | null; state: string | null;

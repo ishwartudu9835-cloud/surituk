@@ -1,10 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db, mangaTable, creatorsTable, usersTable, chaptersTable, contestsTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { requireAdmin } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.get("/stats/platform", async (req, res): Promise<void> => {
+// Site-wide counts are for admins only — never shown to readers or creators.
+router.get("/stats/platform", requireAdmin, async (req, res): Promise<void> => {
   const [[mangaCount], [creatorCount], [userCount], [chapterCount], [viewSum], [contestCount]] = await Promise.all([
     db.select({ count: sql<number>`count(*)` }).from(mangaTable).where(sql`${mangaTable.isPublished} = true`),
     db.select({ count: sql<number>`count(*)` }).from(creatorsTable).where(sql`${creatorsTable.status} = 'approved'`),

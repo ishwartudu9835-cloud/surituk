@@ -49,6 +49,7 @@ router.patch("/me/profile", requireAuth, async (req, res): Promise<void> => {
   if (typeof b.isAdult === "boolean") patch.isAdult = b.isAdult;
   if (Array.isArray(b.favoriteGenres)) patch.favoriteGenres = b.favoriteGenres.map((g: unknown) => String(g).slice(0, 40)).slice(0, 10);
   if (b.uiLanguage === "en" || b.uiLanguage === "hi") patch.uiLanguage = b.uiLanguage;
+  if (b.gender === null || ["male", "female", "other"].includes(b.gender)) patch.gender = b.gender;
   if (b.onboarded === true) patch.onboarded = true;
   const [u] = await db.update(usersTable).set(patch).where(eq(usersTable.id, req.user!.id)).returning();
   res.json(publicUser(u));

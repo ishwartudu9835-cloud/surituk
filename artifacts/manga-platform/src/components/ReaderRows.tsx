@@ -55,7 +55,7 @@ export function ReaderRows() {
         <section className="container px-4">
           <div className="mb-6">
             <h2 className="text-2xl md:text-3xl font-bold flex items-center gap-2 brush-underline"><Sparkles className="text-accent w-6 h-6" /> For You</h2>
-            {forYou.basedOn.length > 0 && <p className="text-sm text-muted-foreground mt-3">Because you read {forYou.basedOn.slice(0, 3).join(", ")}</p>}
+            {forYou.basedOn.length > 0 && <p className="text-sm text-muted-foreground mt-3">Picked for your interests: {forYou.basedOn.slice(0, 3).join(", ")}</p>}
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">{forYou.items.map(m => <SeriesTile key={m.id} m={m} />)}</div>
         </section>
