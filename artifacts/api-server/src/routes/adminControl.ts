@@ -3,7 +3,7 @@ import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import {
   db, usersTable, creatorsTable, mangaTable, chaptersTable, communityPostsTable, communityRepliesTable,
   reportsTable, notificationsTable, accountDeletionsTable, ownershipTransfersTable, teamMembersTable, creatorApplicationsTable, readingHistoryTable, bookmarksTable, genresTable,
-  bannedFingerprintsTable, adminAuditLogTable,
+  bannedFingerprintsTable, adminAuditLogTable, viewsDailyTable, earningStatementsTable, earningLinesTable,
 } from "@workspace/db";
 import { requireAdmin } from "../lib/auth";
 import { audit, getSetting, setSetting } from "../lib/creatorProgram";
@@ -581,6 +581,120 @@ router.post("/admin/transfers/:id", requireAdmin, async (req, res): Promise<void
 });
 
 /* ---------------- Data export (safety copy) ---------------- */
+
+/* ---------------- Earnings: monthly reads → ad revenue share ---------------- */
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const monthRange = (m: string) => {
+  const [y, mo] = m.split("-").map(Number);
+  const end = new Date(Date.UTC(mo === 12 ? y + 1 : y, mo === 12 ? 0 : mo, 1)).toISOString().slice(0, 10);
+  return { start: `${m}-01`, end };
+};
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+/** Counted reads per creator (and per story) for a month, straight from the daily records. */
+async function monthReads(m: string) {
+  const { start, end } = monthRange(m);
+  const rows = await db.select({
+    creatorId: viewsDailyTable.creatorId, mangaId: viewsDailyTable.mangaId,
+    title: mangaTable.title, views: sql<number>`sum(${viewsDailyTable.count})::int`,
+  }).from(viewsDailyTable).leftJoin(mangaTable, eq(viewsDailyTable.mangaId, mangaTable.id))
+    .where(and(sql`${viewsDailyTable.day} >= ${start}`, sql`${viewsDailyTable.day} < ${end}`))
+    .groupBy(viewsDailyTable.creatorId, viewsDailyTable.mangaId, mangaTable.title);
+  const ids = [...new Set(rows.map(r => r.creatorId))];
+  const creators = ids.length ? await db.select({ id: creatorsTable.id, name: creatorsTable.name, slug: creatorsTable.slug, type: creatorsTable.type, status: creatorsTable.status, ownerUserId: creatorsTable.ownerUserId })
+    .from(creatorsTable).where(inArray(creatorsTable.id, ids)) : [];
+  const by = new Map(creators.map(c => [c.id, { ...c, views: 0, stories: [] as { mangaId: number; title: string; views: number }[] }]));
+  for (const r of rows) {
+    const c = by.get(r.creatorId) ?? { id: r.creatorId, name: `Creator #${r.creatorId}`, slug: null, type: "individual", status: "deleted", ownerUserId: null, views: 0, stories: [] };
+    c.views += r.views; c.stories.push({ mangaId: r.mangaId, title: r.title ?? "(deleted story)", views: r.views });
+    by.set(r.creatorId, c);
+  }
+  const list = [...by.values()].sort((a, b) => b.views - a.views);
+  list.forEach(c => c.stories.sort((a, b) => b.views - a.views));
+  return { list, total: list.reduce((n, c) => n + c.views, 0) };
+}
+
+router.get("/admin/earnings", requireAdmin, async (req, res): Promise<void> => {
+  const m = String(req.query.month ?? thisMonth());
+  if (!MONTH.test(m)) { res.status(400).json({ error: "Month must look like 2026-12" }); return; }
+  const { list, total } = await monthReads(m);
+  const [st] = await db.select().from(earningStatementsTable).where(eq(earningStatementsTable.month, m));
+  const lines = st ? await db.select().from(earningLinesTable).where(eq(earningLinesTable.statementId, st.id)).orderBy(desc(earningLinesTable.views)) : [];
+  const statements = await db.select({ month: earningStatementsTable.month, revenuePaise: earningStatementsTable.revenuePaise }).from(earningStatementsTable).orderBy(desc(earningStatementsTable.month)).limit(24);
+  res.json({
+    month: m, finished: m < thisMonth(), totalViews: total, creators: list,
+    statement: st ? { ...st, createdAt: iso(st.createdAt), lines: lines.map(l => ({ ...l, paidAt: iso(l.paidAt) })) } : null,
+    statements, defaultPct: Number(await getSetting("creator_revenue_pct", "75")),
+  });
+});
+
+/** Freeze a finished month: enter what AdSense paid, and each creator's share is worked out from their reads. */
+router.post("/admin/earnings/statement", requireAdmin, async (req, res): Promise<void> => {
+  const m = String(req.body?.month ?? "");
+  const rupees = Number(req.body?.revenueRupees);
+  const pct = Number(req.body?.creatorPct ?? 75);
+  if (!MONTH.test(m)) { res.status(400).json({ error: "Month must look like 2026-12" }); return; }
+  if (m >= thisMonth()) { res.status(400).json({ error: "This month isn't over yet. Make the statement after the month ends." }); return; }
+  if (!Number.isFinite(rupees) || rupees <= 0 || rupees > 1e9) { res.status(400).json({ error: "Enter the month's ad earnings in rupees" }); return; }
+  if (!Number.isInteger(pct) || pct < 1 || pct > 100) { res.status(400).json({ error: "Creator share must be 1–100%" }); return; }
+  const [exists] = await db.select({ id: earningStatementsTable.id }).from(earningStatementsTable).where(eq(earningStatementsTable.month, m));
+  if (exists) { res.status(409).json({ error: "A statement for this month already exists" }); return; }
+  const { list, total } = await monthReads(m);
+  if (!total) { res.status(400).json({ error: "No counted reads in this month" }); return; }
+  const revenuePaise = Math.round(rupees * 100);
+  const pool = Math.floor(revenuePaise * pct / 100);
+  const [st] = await db.insert(earningStatementsTable).values({ month: m, revenuePaise, creatorPct: pct, totalViews: total, createdBy: req.user!.id }).returning();
+  // Each creator gets pool × (their reads / all reads), rounded down to the paisa, so the total never exceeds the pool.
+  await db.insert(earningLinesTable).values(list.map(c => ({
+    statementId: st.id, creatorId: c.id, creatorName: c.name, ownerUserId: c.ownerUserId,
+    views: c.views, amountPaise: Math.floor(pool * c.views / total),
+  })));
+  await setSetting("creator_revenue_pct", String(pct));
+  await audit(req.user!.id, "earnings.statement", "statement", st.id, { month: m, revenuePaise, pct, totalViews: total, creators: list.length });
+  res.status(201).json({ ok: true });
+});
+
+/** Undo a statement (only while nothing in it is marked paid) — e.g. the revenue figure was typed wrong. */
+router.delete("/admin/earnings/statement/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = num(req.params.id);
+  const [paid] = await db.select({ id: earningLinesTable.id }).from(earningLinesTable).where(and(eq(earningLinesTable.statementId, id), eq(earningLinesTable.status, "paid")));
+  if (paid) { res.status(400).json({ error: "Some creators are already marked paid — this statement can't be removed" }); return; }
+  const [st] = await db.delete(earningStatementsTable).where(eq(earningStatementsTable.id, id)).returning();
+  if (!st) { res.status(404).json({ error: "Statement not found" }); return; }
+  await db.delete(earningLinesTable).where(eq(earningLinesTable.statementId, id));
+  await audit(req.user!.id, "earnings.statement_removed", "statement", id, { month: st.month });
+  res.json({ ok: true });
+});
+
+router.patch("/admin/earnings/lines/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = num(req.params.id);
+  const paid = req.body?.paid === true;
+  const ref = String(req.body?.ref ?? "").trim().slice(0, 120) || null;
+  const [l] = await db.update(earningLinesTable).set(paid ? { status: "paid", paidRef: ref, paidAt: new Date() } : { status: "unpaid", paidRef: null, paidAt: null })
+    .where(eq(earningLinesTable.id, id)).returning();
+  if (!l) { res.status(404).json({ error: "Line not found" }); return; }
+  if (paid && l.ownerUserId) await notice([l.ownerUserId], `💰 Your Surituk earnings for ${(await db.select({ m: earningStatementsTable.month }).from(earningStatementsTable).where(eq(earningStatementsTable.id, l.statementId)))[0]?.m} — ₹${(l.amountPaise / 100).toFixed(2)} for ${l.views.toLocaleString("en-IN")} reads — have been paid${ref ? ` (ref ${ref})` : ""}.`);
+  await audit(req.user!.id, paid ? "earnings.paid" : "earnings.unpaid", "earning_line", id, { creator: l.creatorName, amountPaise: l.amountPaise, ref });
+  res.json({ ok: true });
+});
+
+router.get("/admin/earnings/export", requireAdmin, async (req, res): Promise<void> => {
+  const m = String(req.query.month ?? "");
+  if (!MONTH.test(m)) { res.status(400).json({ error: "Month must look like 2026-12" }); return; }
+  const [st] = await db.select().from(earningStatementsTable).where(eq(earningStatementsTable.month, m));
+  let rows: Record<string, unknown>[];
+  if (st) {
+    const lines = await db.select().from(earningLinesTable).where(eq(earningLinesTable.statementId, st.id)).orderBy(desc(earningLinesTable.views));
+    rows = lines.map(l => ({ month: m, creator_id: l.creatorId, creator: l.creatorName, reads: l.views, share_percent: st.totalViews ? (100 * l.views / st.totalViews).toFixed(3) : "0", amount_rupees: (l.amountPaise / 100).toFixed(2), status: l.status, paid_ref: l.paidRef ?? "", paid_at: iso(l.paidAt) ?? "" }));
+  } else {
+    const { list, total } = await monthReads(m);
+    rows = list.flatMap(c => c.stories.map(s => ({ month: m, creator_id: c.id, creator: c.name, story: s.title, story_reads: s.views, creator_reads: c.views, share_percent: total ? (100 * c.views / total).toFixed(3) : "0" })));
+  }
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="surituk-earnings-${m}.csv"`);
+  res.send("\uFEFF" + csv(rows));
+});
 
 function csv(rows: Record<string, unknown>[]): string {
   if (!rows.length) return "";

@@ -246,6 +246,18 @@ export async function runMigrations() {
       chapter_id integer NOT NULL,
       count integer NOT NULL DEFAULT 0)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS views_daily_day_chapter_idx ON views_daily (day, chapter_id)`,
+    `CREATE TABLE IF NOT EXISTS view_marks (day date NOT NULL, viewer text NOT NULL, chapter_id integer NOT NULL, PRIMARY KEY (day, viewer, chapter_id))`,
+    `CREATE TABLE IF NOT EXISTS earning_statements (
+      id serial PRIMARY KEY, month text NOT NULL, revenue_paise integer NOT NULL, creator_pct integer NOT NULL,
+      total_views integer NOT NULL, created_by integer, created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS earning_statements_month_idx ON earning_statements (month)`,
+    `CREATE TABLE IF NOT EXISTS earning_lines (
+      id serial PRIMARY KEY, statement_id integer NOT NULL, creator_id integer NOT NULL, creator_name text NOT NULL,
+      owner_user_id integer, views integer NOT NULL, amount_paise integer NOT NULL, status text NOT NULL DEFAULT 'unpaid',
+      paid_ref text, paid_at timestamptz
+    )`,
+    `CREATE INDEX IF NOT EXISTS views_daily_day_idx ON views_daily (day)`,
     `CREATE TABLE IF NOT EXISTS admin_audit_log (
       id serial PRIMARY KEY,
       admin_user_id integer NOT NULL,

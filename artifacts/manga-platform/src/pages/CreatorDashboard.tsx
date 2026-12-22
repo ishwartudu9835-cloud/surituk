@@ -1,4 +1,5 @@
 import { AccountSwitcher, StudioTeam, Followers, ThemePicker } from "@/components/StudioTools";
+import { CreatorEarnings } from "@/components/CreatorEarnings";
 import { isImageFile } from "@/lib/image";
 import { mangaHref, creatorHref } from "@/lib/links";
 import { POPULAR_LANGUAGES, MORE_LANGUAGES, DEFAULT_LANGUAGE } from "@/lib/languages";
@@ -29,7 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { INDIAN_STATES } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-type Section = "overview" | "manga" | "upload-manga" | "upload-chapter" | "posts" | "store" | "sales" | "team" | "settings" | "followers";
+type Section = "overview" | "manga" | "upload-manga" | "upload-chapter" | "posts" | "earnings" | "store" | "sales" | "team" | "settings" | "followers";
 type MySeries = { id: number; title: string; coverImage: string; chapterCount: number; views: number; isPublished: boolean; isMature: boolean; genre: string };
 const sidebarItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <BarChart2 className="w-4 h-4" /> },
@@ -37,6 +38,7 @@ const sidebarItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "upload-manga", label: "New Graphic Novel", icon: <Upload className="w-4 h-4" /> },
   { id: "upload-chapter", label: "Upload Chapter", icon: <Upload className="w-4 h-4" /> },
   { id: "posts", label: "My Posts", icon: <MessagesSquare className="w-4 h-4" /> },
+  { id: "earnings", label: "Earnings", icon: <BarChart2 className="w-4 h-4" /> },
   ...(FEATURES.store ? [
     { id: "store" as Section, label: "Sell Books", icon: <Store className="w-4 h-4" /> },
     { id: "sales" as Section, label: "Sales & Payouts", icon: <Wallet className="w-4 h-4" /> },
@@ -718,6 +720,7 @@ export default function CreatorDashboard() {
         {current === "sales" && <Sales goSettings={() => setActive("settings")} />}
         {current === "team" && <StudioTeam />}
         {current === "followers" && <Followers />}
+        {current === "earnings" && <CreatorEarnings />}
         {current === "posts" && (
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-1">

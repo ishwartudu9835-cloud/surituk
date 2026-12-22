@@ -4,8 +4,7 @@ import { Link, Redirect, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check, X, HelpCircle, Copy, ExternalLink, Loader2, ShieldCheck, BadgeCheck, ChevronDown, ChevronUp, Megaphone, AlertOctagon, Undo2, PauseCircle, Ban,
-  User as UserIcon, ScanEye, Trash2, EyeOff, Eye, UserMinus, LayoutDashboard, Flag, Users as UsersIcon, PenTool, FileCheck2, BookOpen, MessagesSquare, Settings as SettingsIcon, ScrollText, Menu, LogOut, ShieldAlert,
-} from "lucide-react";
+  User as UserIcon, ScanEye, Trash2, EyeOff, Eye, UserMinus, LayoutDashboard, Flag, Users as UsersIcon, PenTool, FileCheck2, BookOpen, MessagesSquare, Settings as SettingsIcon, ScrollText, Menu, LogOut, ShieldAlert, IndianRupee } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { card as cardBase, Filters, Empty, Pill, useConfirm, Act } from "@/components/admin/shared";
 import { Dashboard, type DashboardData } from "@/components/admin/Dashboard";
@@ -15,6 +14,7 @@ import { Stories, CommunityAdmin } from "@/components/admin/Content";
 import { Notices, SiteSettings } from "@/components/admin/NoticesSettings";
 import { Deletions } from "@/components/admin/Deletions";
 import { FirstChapters, Transfers, CopyrightLog } from "@/components/admin/Review";
+import { Earnings } from "@/components/admin/Earnings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -274,6 +274,7 @@ const SECTIONS = [
   { id: "stories", label: "Stories", icon: BookOpen },
   { id: "first-chapters", label: "Upload review", icon: ScanEye },
   { id: "copyright", label: "Copyright log", icon: ShieldAlert },
+  { id: "earnings", label: "Earnings", icon: IndianRupee },
   { id: "community", label: "Community", icon: MessagesSquare },
   { id: "deletions", label: "Deletion requests", icon: Trash2 },
   { id: "notices", label: "Send notice", icon: Megaphone },
@@ -367,6 +368,7 @@ export default function Admin() {
         {current === "stories" && <Stories />}
         {current === "first-chapters" && <FirstChapters />}
         {current === "copyright" && <CopyrightLog />}
+        {current === "earnings" && <Earnings />}
         {current === "community" && <CommunityAdmin />}
         {current === "deletions" && <Deletions />}
         {current === "notices" && <Notices />}

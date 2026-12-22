@@ -390,4 +390,20 @@ router.get("/pro/referrals", requireCreator, async (req, res): Promise<void> => 
   res.json({ code: c?.code ?? null, link: c?.code ? `${config.frontendUrl}/?ref=${c.code}` : null, total: total.n, active: active.n });
 });
 
+
+/** The creator's own counted reads per month (the same numbers the admin pays from), and their paid statements. */
+router.get("/pro/earnings", requireAuth, async (req, res): Promise<void> => {
+  const cid = req.user!.creatorId;
+  if (!cid) { res.status(403).json({ error: "Only creators have earnings" }); return; }
+  if (!needAccess(req, res, "manager", "see earnings")) return;
+  const months = await db.execute<{ month: string; views: number }>(sql`
+    SELECT to_char(day, 'YYYY-MM') AS month, sum(count)::int AS views FROM views_daily
+    WHERE creator_id = ${cid} AND day >= (date_trunc('month', current_date) - interval '11 months')
+    GROUP BY 1 ORDER BY 1 DESC`);
+  const lines = await db.execute<{ month: string; views: number; amount_paise: number; status: string; paid_at: string | null }>(sql`
+    SELECT s.month, l.views, l.amount_paise, l.status, l.paid_at FROM earning_lines l JOIN earning_statements s ON s.id = l.statement_id
+    WHERE l.creator_id = ${cid} ORDER BY s.month DESC LIMIT 24`);
+  res.json({ months: (months as any).rows ?? months, statements: (lines as any).rows ?? lines });
+});
+
 export default router;

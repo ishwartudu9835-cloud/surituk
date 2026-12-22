@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import {
-  db, usersTable, mangaTable, chaptersTable, creatorsTable, readingHistoryTable, viewsDailyTable, genresTable,
+  db, usersTable, mangaTable, chaptersTable, creatorsTable, readingHistoryTable, viewsDailyTable, genresTable, viewMarksTable,
 } from "@workspace/db";
 import { requireAuth, publicUser } from "../lib/auth";
 import { visibleManga, canManage } from "../lib/visibility";
@@ -161,6 +161,10 @@ router.post("/views/chapters/:id", async (req, res): Promise<void> => {
   if (seen.has(key)) { res.json({ counted: false }); return; }
   seen.set(key, Date.now());
   if (seen.size > 200_000) for (const k of seen.keys()) { if (!k.startsWith(day)) seen.delete(k); }
+  // The database is the real check, so a restart can't count the same read twice (reads decide creator payouts).
+  const fresh = await db.insert(viewMarksTable).values({ day, viewer, chapterId }).onConflictDoNothing().returning({ d: viewMarksTable.day });
+  if (!fresh.length) { res.json({ counted: false }); return; }
+  if (Math.random() < 0.002) void db.execute(sql`DELETE FROM view_marks WHERE day < current_date - 3`);
 
   await db.insert(viewsDailyTable).values({ day, creatorId: ch.creatorId, mangaId: ch.mangaId, chapterId, count: 1 })
     .onConflictDoUpdate({ target: [viewsDailyTable.day, viewsDailyTable.chapterId], set: { count: sql`${viewsDailyTable.count} + 1` } });

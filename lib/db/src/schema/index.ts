@@ -19,3 +19,4 @@ export * from "./ratings";
 export * from "./reports";
 export * from "./deletions";
 export * from "./copyright";
+export * from "./earnings";
